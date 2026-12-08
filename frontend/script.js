@@ -1,8 +1,7 @@
 // ==========================================
 // FOODVISION AI - FRONTEND JAVASCRIPT
 // ==========================================
-
-const API_URL = "https://foodvision-ai-project-2.onrender.com";
+const API_URL = "https://foodvision-ai-6ij8.onrender.com";
 
 const input = document.getElementById("food_image");
 const preview = document.getElementById("preview");
