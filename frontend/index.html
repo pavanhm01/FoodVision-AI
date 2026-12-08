@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    {%- set show_welcome = (not predictions) and (not error) and (request.args.get('intro') != '0') -%}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodVision AI | Food Recognition</title>
+
+    <!-- apply the saved theme before the page paints (prevents a flash) -->
+    <script>
+        try { document.documentElement.setAttribute("data-theme", localStorage.getItem("fv-theme") || "dark"); } catch (e) {}
+    </script>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<!-- smooth fade-in after the recognition animation hands over to the results page -->
+<script>
+    try {
+        if (sessionStorage.getItem("fv-skip-burst")) {
+            var cover = document.createElement("div");
+            cover.className = "fade-cover";
+            document.body.appendChild(cover);
+        }
+    } catch (e) {}
+</script>
+
+<!-- soft animated background glow -->
+<div class="bg-orbs"><i></i><i></i></div>
+
+
+<!-- =====================================================
+     WELCOME INTRO (plays every time the website opens)
+     ===================================================== -->
+<div class="welcome {% if show_welcome %}show{% endif %}" id="welcome" aria-hidden="true">
+
+    <div class="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+    <div class="w-grid"></div>
+    <div class="stars" id="stars"></div>
+    <div class="w-rays"></div>
+
+    <div class="w-orbits">
+        <div class="orbit-ring r1" id="orbitRing1"></div>
+        <div class="orbit-ring r2" id="orbitRing2"></div>
+        <div class="orbit-ring r3" id="orbitRing3"></div>
+    </div>
+
+    <div class="w-core">
+        <i class="core-pulse p1"></i>
+        <i class="core-pulse p2"></i>
+        <i class="core-pulse p3"></i>
+        <i class="core-orbit"></i>
+        <div class="core-badge">👨‍🍳</div>
+    </div>
+
+    <div class="w-text">
+        <p class="w-kicker">WELCOME TO</p>
+        <h1 class="w-title" id="wTitle"></h1>
+        <p class="w-tag" id="wTag"></p>
+
+        <div class="w-chips">
+            <span>🧠 CLIP Vision-Language</span>
+            <span>🎯 Top 5 Predictions</span>
+            <span>⚡ Instant Results</span>
+        </div>
+
+        <div class="w-action">
+            <div class="w-progress">
+                <div class="w-bar"><span id="wBar"></span></div>
+                <p class="w-load">Preparing your dashboard... <b id="wPct">0%</b></p>
+            </div>
+            <button type="button" class="w-enter" id="wEnter">Enter FoodVision AI <span>→</span></button>
+        </div>
+
+        <p class="w-hint">🔊 Click anywhere to turn on the music</p>
+    </div>
+
+    <button type="button" class="w-sound snd-btn" id="wSound" title="Music on / off">🔊</button>
+    <button type="button" class="w-skip" id="wSkip">Skip ›</button>
+</div>
+
+
+<!-- =====================================================
+     RECOGNITION ANIMATION (your photo breaks apart slowly)
+     ===================================================== -->
+<div class="stage" id="stage" aria-hidden="true">
+
+    <div class="stage-field" id="stageField">
+        <div class="plate-img" id="plateImg"></div>
+        <div id="pieces"></div>
+        <div id="grains"></div>
+    </div>
+
+    <div class="medal" id="medal">
+        <div class="medal-img" id="medalImg"></div>
+        <i class="scan s1"></i>
+        <i class="scan s2"></i>
+    </div>
+
+    <div class="stage-text">
+        <p class="stage-kicker" id="stageKicker">ANALYZING YOUR FOOD</p>
+        <h2 class="stage-title" id="stageTitle"></h2>
+        <p class="stage-sub" id="stageSub">CLIP is comparing your image with food descriptions</p>
+        <div class="stage-bar"><span></span></div>
+    </div>
+
+    <button type="button" class="stage-sound snd-btn" id="stageSound" title="Music on / off">🔊</button>
+    <button type="button" class="stage-skip" id="stageSkip">Skip ›</button>
+</div>
+
+
+<div class="app">
+
+    <!-- ================= SIDEBAR ================= -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">👨‍🍳</div>
+            <div>
+                <h1>FoodVision AI</h1>
+                <p>AI Food Recognition</p>
+            </div>
+        </div>
+
+        <nav class="nav">
+            <a href="/" class="nav-link">
+                <span class="nav-icon">🏠</span> Home
+            </a>
+            <a href="#uploadCard" class="nav-link alt">
+                <span class="nav-icon">⬆️</span> Upload
+            </a>
+            <a href="#foodDetailsCard" class="nav-link alt">
+                <span class="nav-icon">📋</span> Food Details
+            </a>
+            <a href="#historyCard" class="nav-link alt">
+                <span class="nav-icon">🕒</span> History
+            </a>
+        </nav>
+
+        <div class="sidebar-model">
+            <div class="model-top">
+                <div class="model-chip-icon">🧠</div>
+                <div>
+                    <h4>CLIP AI Model</h4>
+                    <small>openai/clip-vit-base-patch32</small>
+                </div>
+            </div>
+            <span class="model-ready"><i class="live-dot"></i> Model Ready</span>
+        </div>
+
+    </aside>
+
+    <!-- ================= MAIN ================= -->
+    <div class="main">
+
+        <!-- Top bar -->
+        <div class="topbar">
+            <div class="greet">
+                <small id="greetSmall">Welcome back</small>
+                <b>Pavan 👋</b>
+            </div>
+            <div class="topbar-right">
+                <button class="theme-toggle snd-btn" id="soundBtn" type="button" title="Music on / off">🔊</button>
+                <button class="theme-toggle" id="themeToggle" type="button" title="Switch theme">🌙</button>
+                <div class="profile">
+                    <div class="avatar">P</div>
+                    <span class="pname">Pavan H M</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hero (becomes compact after a prediction) -->
+        <section class="hero {% if predictions %}compact{% endif %}">
+            <div>
+                <div class="hero-badge"><i class="live-dot"></i> AI-Powered <b>Food Recognition</b></div>
+
+                <h2>Discover What's <span>On Your Plate</span></h2>
+
+                <p class="hero-text">
+                    Upload a food image and let AI identify it instantly
+                    using CLIP image-text understanding.
+                </p>
+
+                <div class="feature-row">
+                    <div class="feature"><i>⚡</i> Instant<br>Recognition</div>
+                    <div class="feature"><i>🎯</i> Top 5<br>Predictions</div>
+                    <div class="feature"><i>📋</i> Detailed<br>Food Info</div>
+                </div>
+
+                <a href="#uploadCard" class="hero-cta">✨ Try it now <span>↓</span></a>
+            </div>
+
+            <div class="hero-visual">
+                <div class="ring r1"></div>
+                <div class="ring r2"></div>
+                <div class="plate">🍛</div>
+                <div class="orbit o1">🍕</div>
+                <div class="orbit o2">🥘</div>
+                <div class="orbit o3">🍔</div>
+                <div class="orbit o4">🥟</div>
+                <div class="float-card f1"><b>🎯 Top 5</b><small>Matches</small></div>
+                <div class="float-card f2"><b>⚡ Zero-shot</b><small>CLIP AI</small></div>
+            </div>
+        </section>
+
+        {% if not predictions %}
+        <!-- food ticker -->
+        <div class="marquee" aria-hidden="true">
+            <div class="marquee-track">
+                <span>🍛 Biryani</span><span>🥞 Masala Dosa</span><span>🍕 Pizza</span><span>🍔 Burger</span>
+                <span>🍝 Pasta</span><span>🥟 Samosa</span><span>🍮 Gulab Jamun</span><span>🍗 Butter Chicken</span>
+                <span>🍚 Pulao</span><span>🫓 Naan</span><span>🥘 Dal Makhani</span><span>🍥 Idli</span>
+                <span>🍛 Biryani</span><span>🥞 Masala Dosa</span><span>🍕 Pizza</span><span>🍔 Burger</span>
+                <span>🍝 Pasta</span><span>🥟 Samosa</span><span>🍮 Gulab Jamun</span><span>🍗 Butter Chicken</span>
+                <span>🍚 Pulao</span><span>🫓 Naan</span><span>🥘 Dal Makhani</span><span>🍥 Idli</span>
+            </div>
+        </div>
+
+        <!-- how it works -->
+        <section class="steps">
+            <div class="step">
+                <div class="step-no">01</div>
+                <div class="step-ico">📤</div>
+                <h4>Upload</h4>
+                <p>Drop in a photo of any dish — JPG, PNG or WEBP.</p>
+            </div>
+            <div class="step-arrow">➜</div>
+            <div class="step">
+                <div class="step-no">02</div>
+                <div class="step-ico">🧠</div>
+                <h4>Analyze</h4>
+                <p>CLIP compares your image with food descriptions.</p>
+            </div>
+            <div class="step-arrow">➜</div>
+            <div class="step">
+                <div class="step-no">03</div>
+                <div class="step-ico">✨</div>
+                <h4>Discover</h4>
+                <p>See the top 5 matches with food details.</p>
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- ============ UPLOAD + PREDICTION ============ -->
+        <div class="grid-top">
+
+            <!-- UPLOAD CARD -->
+            <section class="card" id="uploadCard">
+                <div class="card-title">
+                    <div class="left"><span class="ico">⬆️</span> Upload Food Image</div>
+                </div>
+
+                <form method="POST" enctype="multipart/form-data" id="uploadForm">
+
+                    <div class="upload-grid">
+
+                        <label for="food_image" class="dropzone" id="dropzone">
+                            <div class="up-icon">☁️</div>
+                            <h3>Upload Food Image</h3>
+                            <p>Drag &amp; drop an image here or click to browse</p>
+                            <span class="choose-btn">🖼️ Choose Image</span>
+                            <small>Supported: JPG, JPEG, PNG, WEBP | Max Size: 10 MB</small>
+
+                            <input type="file" id="food_image" name="food_image"
+                                   accept="image/png,image/jpeg,image/webp">
+                        </label>
+
+                        <div class="preview-side">
+                            <div class="preview-box {% if image_path %}has-image{% endif %}" id="previewBox">
+                                <div class="placeholder">
+                                    <span>🍽️</span>
+                                    Your image preview<br>will appear here
+                                </div>
+                                <img id="preview"
+                                     src="{{ image_path if image_path else '' }}"
+                                     alt="Food image preview">
+                                <button type="button" class="reset-btn" id="resetBtn" title="Remove image">✕</button>
+                            </div>
+
+                            <button type="submit" class="recognize-btn" id="recognizeBtn"
+                                    {% if not image_path %}disabled{% endif %}>
+                                ✨ Recognize Food
+                            </button>
+                        </div>
+
+                    </div>
+
+                    <div class="error-message" id="clientError" style="display:none;"></div>
+
+                    {% if error %}
+                    <div class="error-message">⚠️ {{ error }}</div>
+                    {% endif %}
+
+                </form>
+            </section>
+
+            <!-- PREDICTION CARD -->
+            <section class="card" id="resultsCard">
+                <div class="card-title">
+                    <div class="left"><span class="ico">🎯</span> Prediction Result</div>
+                    {% if predictions %}
+                    <a href="/?intro=0" class="new-scan">↺ New Scan</a>
+                    {% endif %}
+                </div>
+
+                {% if predictions %}
+
+                <div class="main-prediction"
+                     id="mainPrediction"
+                     data-food="{{ predictions[0].food }}"
+                     data-score="{{ predictions[0].similarity }}"
+                     data-image="{{ image_path }}">
+                    <div class="crown">👑</div>
+                    <div class="info">
+                        <h3>{{ predictions[0].food }}</h3>
+                        <span class="badge">Main Prediction</span>
+                    </div>
+                    <div class="main-score">{{ predictions[0].similarity }}%</div>
+                </div>
+
+                <div class="sub-title">Top 5 Matches</div>
+
+                {% for result in predictions %}
+                <div class="match-item">
+                    <div class="rank">{{ loop.index }}</div>
+                    <div class="match-name">{{ result.food }}</div>
+                    <div class="bar-bg">
+                        <div class="bar-fill" data-width="{{ result.similarity }}"></div>
+                    </div>
+                    <div class="match-score">{{ result.similarity }}%</div>
+                </div>
+                {% endfor %}
+
+                <p class="score-note">
+                    Scores are relative similarity values among the candidate food
+                    categories (zero-shot CLIP). They are not verified accuracy or
+                    calibrated confidence.
+                </p>
+
+                {% else %}
+
+                <div class="empty-state">
+                    <div>
+                        <span>🍜</span>
+                        No prediction yet.<br>
+                        Upload a food image and click <b>Recognize Food</b>.
+                    </div>
+                </div>
+
+                {% endif %}
+            </section>
+
+        </div>
+
+        <!-- ============ FOOD DETAILS ============ -->
+        <section class="card full" id="foodDetailsCard">
+            <div class="card-title">
+                <div class="left"><span class="ico">📋</span> Food Details</div>
+            </div>
+
+            <div id="foodDetails">
+                {% if not predictions %}
+                <div class="history-empty">Details of the predicted food will appear here.</div>
+                {% endif %}
+            </div>
+        </section>
+
+        <!-- ============ RECOGNITION HISTORY ============ -->
+        <section class="card full" id="historyCard">
+            <div class="card-title">
+                <div class="left">
+                    <span class="ico">🕒</span> Recognition History
+                    <span class="pill" id="historyCount">0</span>
+                </div>
+                <button type="button" class="clear-history" id="clearHistory">🗑 Clear History</button>
+            </div>
+
+            <div class="history-list" id="historyList"></div>
+        </section>
+
+        <footer class="footer">
+            <p>FoodVision AI | Food Image Classification Mini Project</p>
+            <p>Powered by CLIP Vision-Language Model (zero-shot, no fine-tuning)</p>
+        </footer>
+
+    </div>
+</div>
+
+
+<script>
+/* =========================================================
+   FoodVision AI - front-end logic
+
+   Everything is wrapped in a function so the variables stay
+   private. This is required because the page replaces itself
+   after the recognition animation, and top-level variables
+   would otherwise clash with the new page's script.
+   ========================================================= */
+(function () {
+
+const MAX_SIZE = 10 * 1024 * 1024;
+const ALLOWED  = ["image/jpeg", "image/png", "image/webp"];
+
+const body         = document.body;
+const input        = document.getElementById("food_image");
+const dropzone     = document.getElementById("dropzone");
+const previewBox   = document.getElementById("previewBox");
+const preview      = document.getElementById("preview");
+const resetBtn     = document.getElementById("resetBtn");
+const recognizeBtn = document.getElementById("recognizeBtn");
+const form         = document.getElementById("uploadForm");
+const clientError  = document.getElementById("clientError");
+
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+/* =========================================================
+   0. MUSIC ENGINE
+   All music is generated live in the browser (Web Audio API),
+   so no audio files are needed. Browsers only allow sound after
+   the first click/tap, so the music starts as soon as the user
+   interacts with the page.
+
+   - "welcome": soft dreamy melody with pads and bells
+   - "scan":    driving build-up while the photo spreads apart
+   - reveal():  big finale (impact, sparkle run, chord, melody, fade)
+   - chime():   small ending when you enter the website
+   ========================================================= */
+const Sound = (function () {
+    let ctx = null, master = null, bus = null, noiseBuf = null, timer = null;
+    let mode = null, bar = 0, nextT = 0;
+    let muted = false;
+    try { muted = localStorage.getItem("fv-music") === "off"; } catch (e) {}
+
+    const LEVEL = 0.55;
+    const buttons = [];
+    const listeners = [];
+
+    /* chord progression: Cmaj7 - Am7 - Fmaj7 - Gmaj7 */
+    const PROG = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 66]];
+
+    /* gentle melody for the welcome music (0 = rest) */
+    const MELODY = [
+        [76, 0, 79, 0, 83, 79, 76, 0],
+        [76, 0, 81, 0, 79, 76, 72, 0],
+        [77, 0, 81, 0, 84, 81, 77, 0],
+        [79, 0, 83, 0, 86, 83, 79, 0]
+    ];
+
+    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+    function init() {
+        if (ctx) return true;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        try {
+            ctx = new AC();
+            master = ctx.createGain();
+            master.gain.value = 0;
+            master.connect(ctx.destination);
+
+            bus = ctx.createGain();
+            bus.connect(master);
+
+            /* soft echo gives the notes a dreamy room feel */
+            const delay = ctx.createDelay(1.0);
+            delay.delayTime.value = 0.34;
+            const fb = ctx.createGain();
+            fb.gain.value = 0.38;
+            const lp = ctx.createBiquadFilter();
+            lp.type = "lowpass";
+            lp.frequency.value = 2400;
+            const wet = ctx.createGain();
+            wet.gain.value = 0.42;
+
+            bus.connect(delay);
+            delay.connect(lp);
+            lp.connect(fb);
+            fb.connect(delay);
+            lp.connect(wet);
+            wet.connect(master);
+
+            /* one second of noise, reused for hi-hats and risers */
+            noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+            const d = noiseBuf.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+            ctx.onstatechange = notify;
+            return true;
+        } catch (e) {
+            ctx = null;
+            return false;
+        }
+    }
+
+    /* ---------- instruments ---------- */
+
+    function tone(freq, t, dur, vol, type, attack) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type || "sine";
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + (attack || 0.01));
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g);
+        g.connect(bus);
+        o.start(t);
+        o.stop(t + dur + 0.05);
+    }
+
+    function bell(m, t, vol) {
+        tone(hz(m), t, 2.4, vol, "sine", 0.005);
+        tone(hz(m) * 2.01, t, 1.2, vol * 0.35, "sine", 0.005);
+    }
+
+    function pluck(m, t, vol) {
+        const o = ctx.createOscillator();
+        const f = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        o.type = "triangle";
+        o.frequency.value = hz(m);
+        f.type = "lowpass";
+        f.frequency.setValueAtTime(3400, t);
+        f.frequency.exponentialRampToValueAtTime(500, t + 0.55);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+        o.connect(f);
+        f.connect(g);
+        g.connect(bus);
+        o.start(t);
+        o.stop(t + 1.1);
+    }
+
+    function pad(notes, t, dur, vol, attack) {
+        notes.forEach((m) => {
+            tone(hz(m), t, dur, vol, "triangle", attack || 1.4);
+            tone(hz(m) * 1.004, t, dur, vol * 0.8, "sine", attack || 1.4);
+        });
+    }
+
+    function kick(t, vol) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(130, t);
+        o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+        o.connect(g);
+        g.connect(master);
+        o.start(t);
+        o.stop(t + 0.35);
+    }
+
+    function hat(t, vol) {
+        const s = ctx.createBufferSource();
+        s.buffer = noiseBuf;
+        const f = ctx.createBiquadFilter();
+        f.type = "highpass";
+        f.frequency.value = 7500;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+        s.connect(f);
+        f.connect(g);
+        g.connect(bus);
+        s.start(t);
+        s.stop(t + 0.1);
+    }
+
+    /* rising whoosh that builds tension */
+    function riser(t, dur, vol) {
+        const s = ctx.createBufferSource();
+        s.buffer = noiseBuf;
+        s.loop = true;
+        const f = ctx.createBiquadFilter();
+        f.type = "bandpass";
+        f.Q.value = 1.2;
+        f.frequency.setValueAtTime(350, t);
+        f.frequency.exponentialRampToValueAtTime(5200, t + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + dur * 0.92);
+        g.gain.linearRampToValueAtTime(0.0001, t + dur);
+        s.connect(f);
+        f.connect(g);
+        g.connect(bus);
+        s.start(t);
+        s.stop(t + dur + 0.05);
+    }
+
+    /* deep impact + noise burst */
+    function boom(t) {
+        kick(t, 0.95);
+        tone(hz(36), t, 2.6, 0.38, "sine", 0.01);
+        const s = ctx.createBufferSource();
+        s.buffer = noiseBuf;
+        const f = ctx.createBiquadFilter();
+        f.type = "lowpass";
+        f.frequency.setValueAtTime(3500, t);
+        f.frequency.exponentialRampToValueAtTime(120, t + 1.6);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.22, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+        s.connect(f);
+        f.connect(g);
+        g.connect(bus);
+        s.start(t);
+        s.stop(t + 1.7);
+    }
+
+    /* ---------- the two looping tracks ---------- */
+
+    function scheduleBar() {
+        const ch = PROG[bar % 4];
+
+        if (mode === "welcome") {
+            /* calm, dreamy intro music */
+            const e = 0.4167;
+            pad(ch, nextT, e * 8 + 0.6, 0.045);
+            tone(hz(ch[0] - 24), nextT, e * 4, 0.16, "sine", 0.05);
+            tone(hz(ch[0] - 24), nextT + e * 4, e * 4, 0.12, "sine", 0.05);
+
+            /* soft bell arpeggio underneath */
+            [0, 1, 2, 3, 2, 1, 2, 1].forEach((p, i) => {
+                if (i % 2 === 0) bell(ch[p] + 12, nextT + i * e, 0.035);
+            });
+
+            /* the singing melody on top (starts from the 2nd bar) */
+            if (bar >= 1) {
+                MELODY[bar % 4].forEach((m, i) => {
+                    if (m) pluck(m, nextT + i * e, 0.065);
+                });
+            }
+
+            if (bar % 2 === 1) bell(ch[3] + 24, nextT + e * 7.5, 0.03);
+            nextT += e * 8;
+
+        } else {
+            /* faster, rising "AI is working" music that keeps building */
+            const e = 0.16;
+            pad(ch, nextT, e * 16 + 0.4, 0.035);
+
+            /* arpeggio gets louder bar by bar */
+            const pattern = [0, 1, 2, 3, 2, 3, 1, 2, 0, 1, 2, 3, 3, 2, 1, 3];
+            const vol = Math.min(0.075, 0.025 + bar * 0.007);
+            pattern.forEach((p, i) => tone(hz(ch[p] + 12), nextT + i * e, 0.3, vol, "triangle", 0.005));
+
+            /* heartbeat kick on every beat */
+            for (let b = 0; b < 4; b++) {
+                kick(nextT + b * e * 4, Math.min(0.5, 0.18 + bar * 0.06));
+                tone(hz(ch[0] - 24), nextT + b * e * 4, 0.35, 0.12, "sine", 0.01);
+            }
+
+            /* hi-hats join after a couple of bars */
+            if (bar >= 2) {
+                for (let s = 2; s < 16; s += 4) hat(nextT + s * e, 0.05);
+            }
+
+            /* shining notes on top after the first bar */
+            if (bar >= 1) {
+                pluck(ch[3] + 12, nextT, 0.05);
+                pluck(ch[2] + 24, nextT + e * 6, 0.045);
+                pluck(ch[1] + 24, nextT + e * 10, 0.045);
+            }
+
+            /* rising whoosh every two bars */
+            if (bar % 2 === 0) riser(nextT, e * 32, 0.05);
+
+            nextT += e * 16;
+        }
+        bar++;
+    }
+
+    function pump() {
+        if (!ctx || ctx.state !== "running") return;
+        if (nextT < ctx.currentTime) nextT = ctx.currentTime + 0.05;
+        while (nextT < ctx.currentTime + 0.8) scheduleBar();
+    }
+
+    /* ---------- volume + buttons ---------- */
+
+    function applyLevel(tc) {
+        if (!ctx || !master) return;
+        const t = ctx.currentTime;
+        master.gain.cancelScheduledValues(t);
+        master.gain.setTargetAtTime(muted ? 0 : LEVEL, t, tc || 0.25);
+    }
+
+    function refresh() {
+        const playing = !!ctx && ctx.state === "running" && !muted && !!timer;
+        buttons.forEach((b) => {
+            b.textContent = muted ? "🔇" : "🔊";
+            b.classList.toggle("off", muted);
+            b.classList.toggle("playing", playing);
+            b.title = muted ? "Turn music on" : "Turn music off";
+        });
+    }
+
+    function notify() {
+        refresh();
+        listeners.forEach((fn) => fn());
+    }
+
+    function unlock() {
+        if (!init()) return;
+        if (ctx.state !== "running") ctx.resume().then(notify).catch(() => {});
+    }
+
+    function start(m) {
+        if (!init()) return;
+        mode = m;
+        bar = 0;
+        nextT = ctx.currentTime + 0.1;
+        clearInterval(timer);
+        timer = setInterval(pump, 120);
+        applyLevel(0.6);
+        unlock();
+        pump();
+        notify();
+    }
+
+    function stop(seconds) {
+        clearInterval(timer);
+        timer = null;
+        if (ctx && master) {
+            const t = ctx.currentTime;
+            master.gain.cancelScheduledValues(t);
+            master.gain.setTargetAtTime(0, t, (seconds || 1) / 3);
+        }
+        notify();
+    }
+
+    /* small chime that ends the welcome screen */
+    function chime() {
+        if (!ctx || ctx.state !== "running") return;
+        const t = ctx.currentTime + 0.02;
+        [79, 84, 88, 91].forEach((m, i) => bell(m, t + i * 0.09, 0.09));
+        pad([60, 67, 72, 76], t, 3, 0.05, 0.2);
+    }
+
+    /* the big finale when the dish name appears */
+    function reveal() {
+        if (!ctx || ctx.state !== "running") return;
+        clearInterval(timer);
+        timer = null;
+        applyLevel(0.05);
+
+        const t = ctx.currentTime + 0.03;
+
+        /* 1. impact */
+        boom(t);
+
+        /* 2. sparkle run climbing upwards */
+        [72, 76, 79, 83, 86, 88, 91, 95].forEach((m, i) => bell(m, t + 0.06 + i * 0.09, 0.085));
+
+        /* 3. big warm resolving chord */
+        pad([48, 60, 64, 67, 71, 74], t + 0.1, 6, 0.07, 0.25);
+
+        /* 4. closing melody */
+        [[84, 1.0], [88, 1.3], [91, 1.65], [96, 2.1]].forEach(([m, d]) => pluck(m, t + d, 0.075));
+        bell(96, t + 2.1, 0.07);
+        bell(103, t + 2.5, 0.04);
+
+        /* 5. gentle fade out while the results page opens */
+        if (!muted) master.gain.setTargetAtTime(0, ctx.currentTime + 4.3, 0.55);
+        notify();
+    }
+
+    function dispose() {
+        clearInterval(timer);
+        timer = null;
+        const c = ctx;
+        ctx = null;
+        master = null;
+        bus = null;
+        if (c) { try { c.close(); } catch (e) {} }
+    }
+
+    function toggle() {
+        muted = !muted;
+        try { localStorage.setItem("fv-music", muted ? "off" : "on"); } catch (e) {}
+        if (!muted && init()) {
+            unlock();
+            applyLevel(0.2);
+            /* tiny chime so the user hears that sound is back on */
+            if (!timer && ctx.state === "running") bell(79, ctx.currentTime + 0.02, 0.08);
+        } else {
+            applyLevel(0.2);
+        }
+        notify();
+    }
+
+    function register(btn) {
+        if (!btn) return;
+        buttons.push(btn);
+        btn.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
+        refresh();
+    }
+
+    return {
+        start, stop, reveal, chime, dispose, unlock, toggle, register,
+        isMuted:   () => muted,
+        isRunning: () => !!ctx && ctx.state === "running",
+        onChange:  (fn) => listeners.push(fn)
+    };
+})();
+
+["soundBtn", "wSound", "stageSound"].forEach((id) => Sound.register(document.getElementById(id)));
+
+/* ---------- 1. Theme toggle (remembered in the browser) ---------- */
+const themeBtn = document.getElementById("themeToggle");
+
+function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    themeBtn.textContent = theme === "dark" ? "🌙" : "☀️";
+}
+applyTheme(localStorage.getItem("fv-theme") || "dark");
+
+themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    localStorage.setItem("fv-theme", next);
+    applyTheme(next);
+});
+
+/* greeting by time of day */
+(function () {
+    const h = new Date().getHours();
+    const text = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+    const el = document.getElementById("greetSmall");
+    if (el) el.textContent = text;
+})();
+
+/* ---------- 2. Image selection, validation and preview ---------- */
+function showError(message) {
+    clientError.textContent = "⚠️ " + message;
+    clientError.style.display = "block";
+}
+
+function clearError() {
+    clientError.style.display = "none";
+}
+
+function handleFile(file) {
+    clearError();
+    if (!file) return;
+
+    if (!ALLOWED.includes(file.type)) {
+        showError("Unsupported format. Please upload a JPG, PNG or WEBP image.");
+        resetImage();
+        return;
+    }
+    if (file.size > MAX_SIZE) {
+        showError("File is too large. Maximum allowed size is 10 MB.");
+        resetImage();
+        return;
+    }
+
+    preview.src = URL.createObjectURL(file);
+    previewBox.classList.add("has-image");
+    recognizeBtn.disabled = false;
+}
+
+function resetImage() {
+    input.value = "";
+    preview.removeAttribute("src");
+    previewBox.classList.remove("has-image");
+    recognizeBtn.disabled = true;
+}
+
+input.addEventListener("change", () => handleFile(input.files[0]));
+resetBtn.addEventListener("click", (e) => { e.preventDefault(); clearError(); resetImage(); });
+
+/* ---------- 3. Drag and drop ---------- */
+["dragenter", "dragover"].forEach((evt) =>
+    dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add("dragover"); })
+);
+["dragleave", "drop"].forEach((evt) =>
+    dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove("dragover"); })
+);
+dropzone.addEventListener("drop", (e) => {
+    const file = e.dataTransfer.files[0];
+    if (file) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        handleFile(file);
+    }
+});
+
+/* ---------- 4. Food information ----------
+   Approximate values per typical serving, for display only.
+   Keys are lowercase food names (should match the names in predict.py). */
+const FOOD_INFO = {
+    "chicken biryani":     { type: "Non-Veg", cat: "Rice Dish", kcal: 430, p: 27, c: 56, f: 14, desc: "A fragrant rice dish made with marinated chicken, basmati rice and aromatic spices." },
+    "mutton biryani":      { type: "Non-Veg", cat: "Rice Dish", kcal: 480, p: 28, c: 55, f: 18, desc: "Slow-cooked basmati rice layered with spiced mutton, a festive favourite." },
+    "biryani":             { type: "Non-Veg", cat: "Rice Dish", kcal: 440, p: 22, c: 58, f: 14, desc: "A layered, spiced rice dish cooked with meat or vegetables." },
+    "vegetable biryani":   { type: "Veg", cat: "Rice Dish", kcal: 350, p: 8, c: 60, f: 9, desc: "Basmati rice cooked with mixed vegetables and whole spices." },
+    "pulao":               { type: "Veg", cat: "Rice Dish", kcal: 320, p: 7, c: 55, f: 8, desc: "Mildly spiced rice cooked with vegetables in a flavourful stock." },
+    "fried rice":          { type: "Veg / Non-Veg", cat: "Rice Dish", kcal: 330, p: 9, c: 55, f: 8, desc: "Stir-fried rice tossed with vegetables, egg or meat and sauces." },
+    "masala dosa":         { type: "Veg", cat: "South Indian", kcal: 340, p: 7, c: 52, f: 11, desc: "A crispy fermented crepe filled with spiced potato masala." },
+    "mysore masala dosa":  { type: "Veg", cat: "South Indian", kcal: 380, p: 8, c: 54, f: 14, desc: "Crispy dosa spread with red chutney and filled with potato masala." },
+    "idli":                { type: "Veg", cat: "South Indian", kcal: 150, p: 5, c: 30, f: 1, desc: "Soft steamed rice-and-lentil cakes, usually served with sambar and chutney." },
+    "vada":                { type: "Veg", cat: "South Indian", kcal: 190, p: 6, c: 20, f: 10, desc: "Crispy deep-fried lentil doughnut, served with sambar and chutney." },
+    "pongal":              { type: "Veg", cat: "South Indian", kcal: 270, p: 7, c: 40, f: 9, desc: "A comforting rice and moong dal dish tempered with pepper and ghee." },
+    "butter chicken":      { type: "Non-Veg", cat: "Curry", kcal: 490, p: 30, c: 14, f: 34, desc: "Tender chicken simmered in a creamy tomato and butter gravy." },
+    "paneer butter masala":{ type: "Veg", cat: "Curry", kcal: 420, p: 16, c: 14, f: 33, desc: "Soft paneer cubes in a rich, creamy tomato-butter gravy." },
+    "dal makhani":         { type: "Veg", cat: "Curry", kcal: 320, p: 12, c: 34, f: 15, desc: "Black lentils and kidney beans slow-cooked with butter and cream." },
+    "naan":                { type: "Veg", cat: "Bread", kcal: 260, p: 9, c: 45, f: 5, desc: "Soft leavened flatbread baked in a tandoor, often brushed with butter." },
+    "pizza":               { type: "Veg / Non-Veg", cat: "Fast Food", kcal: 285, p: 12, c: 36, f: 10, desc: "Baked flatbread topped with cheese, sauce and toppings (per slice)." },
+    "burger":              { type: "Veg / Non-Veg", cat: "Fast Food", kcal: 450, p: 22, c: 40, f: 22, desc: "A bun filled with a patty, vegetables and sauces." },
+    "pasta":               { type: "Veg / Non-Veg", cat: "Italian", kcal: 380, p: 13, c: 62, f: 9, desc: "Italian pasta served with sauce, vegetables or meat." },
+    "samosa":              { type: "Veg", cat: "Snack", kcal: 260, p: 4, c: 28, f: 15, desc: "A deep-fried pastry stuffed with spiced potatoes and peas." },
+    "gulab jamun":         { type: "Veg", cat: "Dessert", kcal: 300, p: 4, c: 45, f: 12, desc: "Soft milk-solid dumplings soaked in rose-flavoured sugar syrup." },
+    "jalebi":              { type: "Veg", cat: "Dessert", kcal: 150, p: 1, c: 30, f: 4, desc: "Crispy spirals of fried batter soaked in saffron sugar syrup (per piece)." }
+};
+
+function typeClass(type) {
+    return type === "Veg" ? "veg" : "nonveg";
+}
+
+function renderFoodDetails(name, imageSrc) {
+    const box  = document.getElementById("foodDetails");
+    const info = FOOD_INFO[name.toLowerCase()];
+    const safeName = escapeHtml(name);
+
+    if (!info) {
+        box.innerHTML = `
+            <div class="food-details">
+                <div class="food-left">
+                    <img src="${imageSrc}" alt="${safeName}">
+                    <div><h3>${safeName}</h3>
+                    <p>Detailed information for this category has not been added yet.</p></div>
+                </div>
+            </div>`;
+        return;
+    }
+
+    box.innerHTML = `
+        <div class="food-details">
+            <div class="food-left">
+                <img src="${imageSrc}" alt="${safeName}">
+                <div>
+                    <h3>${safeName}</h3>
+                    <div class="tags">
+                        <span class="tag ${typeClass(info.type)}">${info.type}</span>
+                        <span class="tag cat">${info.cat}</span>
+                    </div>
+                    <p>${info.desc}</p>
+                </div>
+            </div>
+            <div class="nutrition">
+                <div class="nutri"><b>~${info.kcal}</b><small>kcal / serving</small></div>
+                <div class="nutri"><b>${info.p} g</b><small>Protein</small></div>
+                <div class="nutri"><b>${info.c} g</b><small>Carbs</small></div>
+                <div class="nutri"><b>${info.f} g</b><small>Fat</small></div>
+                <div class="nutri-note">Nutrition values are approximate estimates.</div>
+            </div>
+        </div>`;
+}
+
+/* ---------- 5. Recognition history (stored in the browser) ---------- */
+const HISTORY_KEY  = "fv-history";
+const historyList  = document.getElementById("historyList");
+const historyCount = document.getElementById("historyCount");
+
+function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+    catch (e) { return []; }
+}
+
+function formatTime(iso) {
+    if (!iso) return "";
+    return new Date(iso).toLocaleString("en-IN", {
+        day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
+    });
+}
+
+function renderHistory() {
+    const items = loadHistory();
+    historyCount.textContent = items.length;
+
+    if (!items.length) {
+        historyList.innerHTML = '<div class="history-empty">No recognitions yet. Your recent results will appear here.</div>';
+        return;
+    }
+
+    historyList.innerHTML = items.map((item) => `
+        <div class="history-item">
+            <img src="${item.image}" alt="${escapeHtml(item.food)}">
+            <div class="history-info">
+                <b>${escapeHtml(item.food)}</b>
+                <span>${item.score}% similarity</span>
+                <small>${formatTime(item.time)}</small>
+            </div>
+        </div>`).join("");
+}
+
+function saveCurrentResult() {
+    const main = document.getElementById("mainPrediction");
+    if (!main) return;
+
+    const entry = {
+        food:  main.dataset.food,
+        score: main.dataset.score,
+        image: main.dataset.image,
+        time:  new Date().toISOString()
+    };
+
+    renderFoodDetails(entry.food, entry.image);
+
+    const items = loadHistory();
+    if (!items.length || items[0].image !== entry.image) {
+        items.unshift(entry);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 12)));
+    }
+}
+
+document.getElementById("clearHistory").addEventListener("click", () => {
+    localStorage.removeItem(HISTORY_KEY);
+    renderHistory();
+});
+
+saveCurrentResult();
+renderHistory();
+
+/* ---------- 6. Prediction bars ---------- */
+function growBars() {
+    document.querySelectorAll(".bar-fill").forEach((bar, i) => {
+        setTimeout(() => {
+            bar.style.width = Math.min(parseFloat(bar.dataset.width), 100) + "%";
+        }, 150 + i * 120);
+    });
+}
+
+/* If we arrive from the recognition animation, fade the cover away first */
+let arrivedFromAnimation = false;
+try {
+    arrivedFromAnimation = !!sessionStorage.getItem("fv-skip-burst");
+    sessionStorage.removeItem("fv-skip-burst");
+} catch (e) {}
+
+if (arrivedFromAnimation) {
+    setTimeout(() => {
+        const cover = document.querySelector(".fade-cover");
+        if (cover) cover.remove();
+    }, 1300);
+}
+
+setTimeout(growBars, arrivedFromAnimation ? 700 : 300);
+
+/* =========================================================
+   7. WELCOME INTRO (with music)
+   ========================================================= */
+const welcome = document.getElementById("welcome");
+let welcomeTimer = null;
+
+function buildWelcome() {
+    /* twinkling stars */
+    const stars = document.getElementById("stars");
+    for (let i = 0; i < 90; i++) {
+        const s = document.createElement("i");
+        const size = 1 + Math.random() * 2.6;
+        s.style.left = (Math.random() * 100) + "%";
+        s.style.top  = (Math.random() * 100) + "%";
+        s.style.width = s.style.height = size + "px";
+        s.style.animationDelay    = (Math.random() * 4).toFixed(2) + "s";
+        s.style.animationDuration = (2 + Math.random() * 3).toFixed(2) + "s";
+        stars.appendChild(s);
+    }
+
+    /* foods orbiting on three rings */
+    const rings = [
+        { id: "orbitRing1", items: ["🍛", "🥞", "🍕", "🍔"] },
+        { id: "orbitRing2", items: ["🍝", "🥟", "🍮", "🍗", "🍚", "🥘"] },
+        { id: "orbitRing3", items: ["🌶️", "🧄", "🌿", "🍋", "🧅", "🍅", "🥕", "🍄"] }
+    ];
+
+    rings.forEach((ring, ringIndex) => {
+        const host = document.getElementById(ring.id);
+        ring.items.forEach((emoji, i) => {
+            const angle = (360 / ring.items.length) * i;
+            const item = document.createElement("div");
+            item.className = "o-item";
+            item.style.setProperty("--a", angle + "deg");
+            item.style.animationDelay = (0.4 + ringIndex * 0.35 + i * 0.08).toFixed(2) + "s";
+            item.innerHTML = "<span>" + emoji + "</span>";
+            host.appendChild(item);
+        });
+    });
+
+    /* title letters */
+    document.getElementById("wTitle").innerHTML = Array.from("FoodVision AI").map((ch, i) =>
+        ch === " "
+            ? '<span class="ch sp">&nbsp;</span>'
+            : '<span class="ch" style="--i:' + i + '">' + ch + "</span>"
+    ).join("");
+}
+
+function typeText(el, text, startDelay, speed) {
+    setTimeout(() => {
+        let i = 0;
+        const timer = setInterval(() => {
+            el.textContent = text.slice(0, ++i);
+            if (i >= text.length) clearInterval(timer);
+        }, speed);
+    }, startDelay);
+}
+
+function welcomeReady() {
+    welcome.classList.add("ready");
+    /* if the music is switched off, there is no reason to wait for a click */
+    if (Sound.isMuted()) welcomeTimer = setTimeout(closeWelcome, 1200);
+}
+
+function runWelcomeProgress(duration) {
+    const bar = document.getElementById("wBar");
+    const pct = document.getElementById("wPct");
+    const t0  = performance.now();
+
+    function frame(now) {
+        const p = Math.min((now - t0) / duration, 1);
+        const eased = 1 - Math.pow(1 - p, 2.2);
+        bar.style.width = (eased * 100) + "%";
+        pct.textContent = Math.round(eased * 100) + "%";
+        if (p < 1 && welcome.classList.contains("show")) requestAnimationFrame(frame);
+        else if (p >= 1) welcomeReady();
+    }
+    requestAnimationFrame(frame);
+}
+
+function closeWelcome() {
+    if (!welcome.classList.contains("show") || welcome.classList.contains("out")) return;
+    clearTimeout(welcomeTimer);
+    Sound.chime();
+    Sound.stop(2.0);
+    welcome.classList.add("out");
+    setTimeout(() => {
+        welcome.classList.remove("show", "out");
+        body.classList.remove("no-scroll");
+    }, 850);
+}
+
+/* browsers need a click before they allow sound */
+function unlockOnGesture() {
+    Sound.unlock();
+    if (Sound.isRunning()) {
+        ["pointerdown", "keydown", "touchstart"].forEach((evt) =>
+            document.removeEventListener(evt, unlockOnGesture)
+        );
+    }
+}
+
+function updateSoundHint() {
+    welcome.classList.toggle("sound-locked", !Sound.isRunning() && !Sound.isMuted());
+}
+
+function playWelcome() {
+    if (reduceMotion) {
+        welcome.classList.remove("show");
+        return;
+    }
+    buildWelcome();
+    body.classList.add("no-scroll");
+
+    ["pointerdown", "keydown", "touchstart"].forEach((evt) =>
+        document.addEventListener(evt, unlockOnGesture)
+    );
+    Sound.onChange(updateSoundHint);
+    Sound.start("welcome");
+    updateSoundHint();
+
+    typeText(document.getElementById("wTag"), "Upload  ·  Recognize  ·  Discover", 2000, 55);
+    runWelcomeProgress(6200);
+}
+
+document.getElementById("wEnter").addEventListener("click", (e) => { e.stopPropagation(); closeWelcome(); });
+document.getElementById("wSkip").addEventListener("click", (e) => { e.stopPropagation(); closeWelcome(); });
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeWelcome();
+    if (e.key === "Enter" && welcome.classList.contains("ready")) closeWelcome();
+});
+
+if (welcome.classList.contains("show")) playWelcome();
+
+/* =========================================================
+   8. RECOGNITION ANIMATION
+   Your uploaded photo is cut into pieces that spread out
+   in slow motion while CLIP is working. When the result
+   arrives, the dish name appears with a finale of music and
+   then the results page opens.
+   ========================================================= */
+const stage       = document.getElementById("stage");
+const plateImg    = document.getElementById("plateImg");
+const piecesBox   = document.getElementById("pieces");
+const grainsBox   = document.getElementById("grains");
+const medalImg    = document.getElementById("medalImg");
+const stageKicker = document.getElementById("stageKicker");
+const stageTitle  = document.getElementById("stageTitle");
+const stageSub    = document.getElementById("stageSub");
+const stageSkip   = document.getElementById("stageSkip");
+
+const SHATTER_AT = 1.2;     // seconds: when the photo starts breaking apart
+const MIN_SPREAD = 7000;    // ms: minimum time the pieces spread (slow motion) before the name appears
+const HOLD_MS    = 5600;    // ms: how long the dish name + finale stays on screen
+
+let running  = false;
+let skipFlag = false;
+let skipResolvers = [];
+let cycleTimer = null;
+
+function waitOrSkip(ms) {
+    return new Promise((resolve) => {
+        const timer = setTimeout(done, ms);
+        function done() { clearTimeout(timer); resolve(); }
+        skipResolvers.push(done);
+    });
+}
+
+stageSkip.addEventListener("click", () => {
+    skipFlag = true;
+    skipResolvers.splice(0).forEach((fn) => fn());
+});
+
+function loadImage(src) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload  = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+    });
+}
+
+/* crop the photo to a square so every piece can show a part of it */
+function makeSquare(img, size) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const sx = (img.naturalWidth - side) / 2;
+    const sy = (img.naturalHeight - side) / 2;
+    canvas.getContext("2d").drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    return canvas;
+}
+
+/* glow colour + small grain colours taken from the food itself */
+function analyseColors(canvas) {
+    const small = document.createElement("canvas");
+    small.width = small.height = 24;
+    const ctx = small.getContext("2d");
+    ctx.drawImage(canvas, 0, 0, 24, 24);
+    const data = ctx.getImageData(0, 0, 24, 24).data;
+
+    let r = 0, g = 0, b = 0, w = 0;
+    const grains = [];
+
+    for (let i = 0; i < data.length; i += 4) {
+        const R = data[i], G = data[i + 1], B = data[i + 2];
+        const max = Math.max(R, G, B), min = Math.min(R, G, B);
+        const sat = max ? (max - min) / max : 0;
+        const weight = sat * sat * (max / 255) + 0.02;
+        r += R * weight; g += G * weight; b += B * weight; w += weight;
+        if (max > 60) grains.push("rgb(" + R + "," + G + "," + B + ")");
+    }
+
+    r /= w; g /= w; b /= w;
+    const boost = 235 / (Math.max(r, g, b) || 1);
+    const accent = [r, g, b].map((v) => Math.min(255, Math.round(v * boost)));
+
+    return { accent: accent.join(","), grains: grains.length ? grains : ["rgb(" + accent.join(",") + ")"] };
+}
+
+function randomBlob() {
+    const v = () => (35 + Math.random() * 30).toFixed(0) + "%";
+    return v() + " " + v() + " " + v() + " " + v() + " / " + v() + " " + v() + " " + v() + " " + v();
+}
+
+function addGrains(count, baseDelay, colors) {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const Rx = Math.min(vw * 0.48, 640), Ry = Math.min(vh * 0.38, 340);
+
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const reach = 0.35 + Math.random() * 0.85;
+        const size  = 5 + Math.random() * 13;
+        const color = colors[(Math.random() * colors.length) | 0];
+
+        const grain = document.createElement("div");
+        grain.className = "grain";
+        grain.style.width = grain.style.height = size.toFixed(0) + "px";
+        grain.style.setProperty("--c",  color);
+        grain.style.setProperty("--tx", (Math.cos(angle) * Rx * reach).toFixed(0) + "px");
+        grain.style.setProperty("--ty", (Math.sin(angle) * Ry * reach - 20).toFixed(0) + "px");
+        grain.style.setProperty("--d",  (baseDelay + Math.random() * 0.8).toFixed(2) + "s");
+        grain.style.setProperty("--bt", (3 + Math.random() * 3.5).toFixed(2) + "s");
+        grainsBox.appendChild(grain);
+    }
+}
+
+function buildBurst(square, colors) {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const S    = Math.round(Math.min(vw * 0.62, vh * 0.44, 400));
+    const cols = vw < 640 ? 5 : 7;
+    const cell = S / cols;
+    const Rx   = Math.min(vw * 0.46, 600);
+    const Ry   = Math.min(vh * 0.36, 320);
+    const url  = square.toDataURL("image/jpeg", 0.9);
+
+    stage.style.setProperty("--ms", Math.round(S * 0.62) + "px");
+    plateImg.style.cssText =
+        "width:" + S + "px;height:" + S + "px;background-image:url(" + url + ");" +
+        "animation-delay:" + SHATTER_AT + "s";
+    medalImg.style.backgroundImage = "url(" + url + ")";
+
+    piecesBox.innerHTML = "";
+    grainsBox.innerHTML = "";
+
+    for (let row = 0; row < cols; row++) {
+        for (let col = 0; col < cols; col++) {
+            const w  = cell * (1.15 + Math.random() * 0.5);
+            const h  = cell * (1.15 + Math.random() * 0.5);
+            const sx = (col + 0.5) * cell - S / 2 + (Math.random() - 0.5) * cell * 0.3;
+            const sy = (row + 0.5) * cell - S / 2 + (Math.random() - 0.5) * cell * 0.3;
+
+            let angle = Math.atan2(sy, sx) + (Math.random() - 0.5) * 0.9;
+            if (Math.abs(sx) + Math.abs(sy) < 8) angle = Math.random() * Math.PI * 2;
+
+            const reach = 0.45 + Math.random() * 0.65;
+            const tx = Math.cos(angle) * Rx * reach;
+            const ty = Math.sin(angle) * Ry * reach - 24;
+            const sc = 0.55 + Math.random() * 1.05;
+            const blur = sc > 1.25 ? 1 + Math.random() * 1.6 : (sc < 0.7 ? 0.8 : 0);
+
+            const delay = SHATTER_AT + (Math.hypot(sx, sy) / (S / 2)) * 0.4 + Math.random() * 0.4;
+
+            const piece = document.createElement("div");
+            piece.className = "piece";
+            piece.style.width  = w.toFixed(0) + "px";
+            piece.style.height = h.toFixed(0) + "px";
+            piece.style.setProperty("--sx", sx.toFixed(0) + "px");
+            piece.style.setProperty("--sy", sy.toFixed(0) + "px");
+            piece.style.setProperty("--tx", tx.toFixed(0) + "px");
+            piece.style.setProperty("--ty", ty.toFixed(0) + "px");
+            piece.style.setProperty("--r",  (Math.random() * 360 - 180).toFixed(0) + "deg");
+            piece.style.setProperty("--sc", sc.toFixed(2));
+            piece.style.setProperty("--d",  delay.toFixed(2) + "s");
+            piece.style.setProperty("--bt", (4.5 + Math.random() * 3.5).toFixed(2) + "s");
+            piece.style.setProperty("--bd", (SHATTER_AT + 3.6 + Math.random() * 1.8).toFixed(2) + "s");
+            piece.style.setProperty("--bl", blur.toFixed(1) + "px");
+
+            const inner = document.createElement("i");
+            inner.style.backgroundImage    = "url(" + url + ")";
+            inner.style.backgroundSize     = S + "px " + S + "px";
+            inner.style.backgroundPosition = (-(sx - w / 2 + S / 2)).toFixed(0) + "px " + (-(sy - h / 2 + S / 2)).toFixed(0) + "px";
+            inner.style.borderRadius       = randomBlob();
+
+            piece.appendChild(inner);
+            piecesBox.appendChild(piece);
+        }
+    }
+
+    addGrains(52, SHATTER_AT + 0.1, colors.grains);
+}
+
+function lettersHtml(text) {
+    return Array.from(text).map((ch, i) =>
+        ch === " "
+            ? '<span class="ch sp" style="--i:' + i + '">&nbsp;</span>'
+            : '<span class="ch" style="--i:' + i + '">' + escapeHtml(ch) + "</span>"
+    ).join("");
+}
+
+/* food names flash by under the title while CLIP "compares" */
+function titleCase(text) {
+    return text.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function startCycle() {
+    stopCycle();
+    const words = Object.keys(FOOD_INFO).sort(() => Math.random() - 0.5);
+    let i = 0;
+    cycleTimer = setInterval(() => {
+        stageSub.textContent = "Comparing with: " + titleCase(words[i++ % words.length]);
+    }, 480);
+}
+
+function stopCycle() {
+    clearInterval(cycleTimer);
+    cycleTimer = null;
+}
+
+async function prepareStage(src) {
+    const img    = await loadImage(src);
+    const square = makeSquare(img, 640);
+    const colors = analyseColors(square);
+
+    stage.style.setProperty("--accent-rgb", colors.accent);
+    buildBurst(square, colors);
+
+    stage.querySelectorAll(".shock").forEach((el) => el.remove());
+    stage.classList.remove("done", "out");
+    stageKicker.textContent = "ANALYZING YOUR FOOD";
+    stageTitle.innerHTML = "";
+    stageSub.textContent = "CLIP is comparing your image with food descriptions";
+
+    skipFlag = false;
+    skipResolvers = [];
+
+    stage.classList.remove("show");
+    void stage.offsetWidth;             // restart all CSS animations
+    stage.classList.add("show");
+    body.classList.add("no-scroll");
+
+    setTimeout(startCycle, 3000);
+    return colors;
+}
+
+function revealResult(food, score, colors) {
+    stopCycle();
+    stage.classList.add("done");
+    stageKicker.textContent = "AI PREDICTION";
+    stageTitle.classList.toggle("long", food.length > 12);
+    stageTitle.innerHTML = lettersHtml(food);
+
+    /* similarity counts up to its final value */
+    const target = parseFloat(score) || 0;
+    const t0 = performance.now();
+    (function tick(now) {
+        const p = Math.min((now - t0) / 1400, 1);
+        if (p < 1) {
+            stageSub.textContent = "Relative similarity " + (target * (1 - Math.pow(1 - p, 3))).toFixed(1) + "%";
+            requestAnimationFrame(tick);
+        } else {
+            stageSub.textContent = "Relative similarity " + score + "%";
+        }
+    })(t0);
+
+    [0, 0.25].forEach((delay) => {
+        const shock = document.createElement("div");
+        shock.className = "shock";
+        shock.style.animationDelay = delay + "s";
+        stage.appendChild(shock);
+        setTimeout(() => shock.remove(), 2000);
+    });
+
+    addGrains(40, 0, colors.grains);
+    Sound.reveal();
+}
+
+async function leaveStage(html) {
+    stopCycle();
+    Sound.stop(0.6);
+    if (stage.classList.contains("show")) {
+        stage.classList.add("out");
+        await sleep(600);
+    }
+    Sound.dispose();
+    try { sessionStorage.setItem("fv-skip-burst", "1"); } catch (e) {}
+    document.open();
+    document.write(html);
+    document.close();
+}
+
+async function runRecognition() {
+    if (running) return;
+    running = true;
+    clearError();
+    recognizeBtn.disabled = true;
+
+    /* start the music right away (this click allows sound) */
+    Sound.start("scan");
+
+    /* send the image to Flask in the background */
+    const responsePromise = fetch(window.location.href, { method: "POST", body: new FormData(form) })
+        .then((r) => r.text());
+    responsePromise.catch(() => {});
+
+    /* start the animation with the uploaded photo */
+    let colors = null;
+    try { colors = await prepareStage(preview.src); } catch (err) { colors = null; }
+
+    const startedAt = performance.now();
+    let html;
+
+    try {
+        html = await responsePromise;
+    } catch (err) {
+        stopCycle();
+        Sound.stop(0.3);
+        stage.classList.remove("show");
+        body.classList.remove("no-scroll");
+        running = false;
+        recognizeBtn.disabled = false;
+        showError("Could not reach the server. Please check that Flask is running and try again.");
+        return;
+    }
+
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    const main   = parsed.getElementById("mainPrediction");
+
+    if (colors && main && !skipFlag) {
+        await waitOrSkip(Math.max(0, MIN_SPREAD - (performance.now() - startedAt)));
+        if (!skipFlag) {
+            revealResult(main.dataset.food, main.dataset.score, colors);
+            await waitOrSkip(HOLD_MS);
+        }
+    }
+
+    await leaveStage(html);
+}
+
+form.addEventListener("submit", (e) => {
+    if (!input.files.length) {
+        e.preventDefault();
+        showError("Please choose a food image first.");
+        return;
+    }
+
+    /* simple fallback when animations are turned off on the computer */
+    if (reduceMotion || !window.fetch) {
+        recognizeBtn.disabled = true;
+        recognizeBtn.textContent = "⏳ Analyzing...";
+        return;
+    }
+
+    e.preventDefault();
+    runRecognition();
+});
+
+})();
+</script>
+
+</body>
+</html>
