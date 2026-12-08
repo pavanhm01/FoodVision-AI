@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
-    {%- set show_welcome = (not predictions) and (not error) and (request.args.get('intro') != '0') -%}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FoodVision AI | Food Recognition</title>
@@ -11,7 +10,7 @@
         try { document.documentElement.setAttribute("data-theme", localStorage.getItem("fv-theme") || "dark"); } catch (e) {}
     </script>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
@@ -34,7 +33,7 @@
 <!-- =====================================================
      WELCOME INTRO (plays every time the website opens)
      ===================================================== -->
-<div class="welcome {% if show_welcome %}show{% endif %}" id="welcome" aria-hidden="true">
+<div class="welcome show" id="welcome" aria-hidden="true">
 
     <div class="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
     <div class="w-grid"></div>
@@ -111,7 +110,7 @@
 </div>
 
 
-<div class="app">
+<div class="app" id="top">
 
     <!-- ================= SIDEBAR ================= -->
     <aside class="sidebar">
@@ -125,7 +124,7 @@
         </div>
 
         <nav class="nav">
-            <a href="/" class="nav-link">
+            <a href="#top" class="nav-link">
                 <span class="nav-icon">🏠</span> Home
             </a>
             <a href="#uploadCard" class="nav-link alt">
@@ -172,7 +171,7 @@
         </div>
 
         <!-- Hero (becomes compact after a prediction) -->
-        <section class="hero {% if predictions %}compact{% endif %}">
+        <section class="hero" id="heroSection">
             <div>
                 <div class="hero-badge"><i class="live-dot"></i> AI-Powered <b>Food Recognition</b></div>
 
@@ -205,7 +204,6 @@
             </div>
         </section>
 
-        {% if not predictions %}
         <!-- food ticker -->
         <div class="marquee" aria-hidden="true">
             <div class="marquee-track">
@@ -241,7 +239,6 @@
                 <p>See the top 5 matches with food details.</p>
             </div>
         </section>
-        {% endif %}
 
         <!-- ============ UPLOAD + PREDICTION ============ -->
         <div class="grid-top">
@@ -268,19 +265,18 @@
                         </label>
 
                         <div class="preview-side">
-                            <div class="preview-box {% if image_path %}has-image{% endif %}" id="previewBox">
+                            <div class="preview-box" id="previewBox">
                                 <div class="placeholder">
                                     <span>🍽️</span>
                                     Your image preview<br>will appear here
                                 </div>
                                 <img id="preview"
-                                     src="{{ image_path if image_path else '' }}"
+                                     src=""
                                      alt="Food image preview">
                                 <button type="button" class="reset-btn" id="resetBtn" title="Remove image">✕</button>
                             </div>
 
-                            <button type="submit" class="recognize-btn" id="recognizeBtn"
-                                    {% if not image_path %}disabled{% endif %}>
+                            <button type="submit" class="recognize-btn" id="recognizeBtn" disabled>
                                 ✨ Recognize Food
                             </button>
                         </div>
@@ -289,10 +285,7 @@
 
                     <div class="error-message" id="clientError" style="display:none;"></div>
 
-                    {% if error %}
-                    <div class="error-message">⚠️ {{ error }}</div>
-                    {% endif %}
-
+            
                 </form>
             </section>
 
@@ -300,57 +293,18 @@
             <section class="card" id="resultsCard">
                 <div class="card-title">
                     <div class="left"><span class="ico">🎯</span> Prediction Result</div>
-                    {% if predictions %}
-                    <a href="/?intro=0" class="new-scan">↺ New Scan</a>
-                    {% endif %}
+                    <button type="button" class="new-scan" id="newScanBtn" hidden>↺ New Scan</button>
                 </div>
 
-                {% if predictions %}
-
-                <div class="main-prediction"
-                     id="mainPrediction"
-                     data-food="{{ predictions[0].food }}"
-                     data-score="{{ predictions[0].similarity }}"
-                     data-image="{{ image_path }}">
-                    <div class="crown">👑</div>
-                    <div class="info">
-                        <h3>{{ predictions[0].food }}</h3>
-                        <span class="badge">Main Prediction</span>
+                <div id="predictionContent">
+                    <div class="empty-state">
+                        <div>
+                            <span>🍜</span>
+                            No prediction yet.<br>
+                            Upload a food image and click <b>Recognize Food</b>.
+                        </div>
                     </div>
-                    <div class="main-score">{{ predictions[0].similarity }}%</div>
-                </div>
-
-                <div class="sub-title">Top 5 Matches</div>
-
-                {% for result in predictions %}
-                <div class="match-item">
-                    <div class="rank">{{ loop.index }}</div>
-                    <div class="match-name">{{ result.food }}</div>
-                    <div class="bar-bg">
-                        <div class="bar-fill" data-width="{{ result.similarity }}"></div>
-                    </div>
-                    <div class="match-score">{{ result.similarity }}%</div>
-                </div>
-                {% endfor %}
-
-                <p class="score-note">
-                    Scores are relative similarity values among the candidate food
-                    categories (zero-shot CLIP). They are not verified accuracy or
-                    calibrated confidence.
-                </p>
-
-                {% else %}
-
-                <div class="empty-state">
-                    <div>
-                        <span>🍜</span>
-                        No prediction yet.<br>
-                        Upload a food image and click <b>Recognize Food</b>.
-                    </div>
-                </div>
-
-                {% endif %}
-            </section>
+                </div></section>
 
         </div>
 
@@ -361,10 +315,8 @@
             </div>
 
             <div id="foodDetails">
-                {% if not predictions %}
-                <div class="history-empty">Details of the predicted food will appear here.</div>
-                {% endif %}
-            </div>
+                        <div class="history-empty">Details of the predicted food will appear here.</div>
+                    </div>
         </section>
 
         <!-- ============ RECOGNITION HISTORY ============ -->
@@ -1456,84 +1408,184 @@ function revealResult(food, score, colors) {
     Sound.reveal();
 }
 
-async function leaveStage(html) {
+async function leaveStage() {
     stopCycle();
     Sound.stop(0.6);
     if (stage.classList.contains("show")) {
         stage.classList.add("out");
         await sleep(600);
     }
-    Sound.dispose();
     try { sessionStorage.setItem("fv-skip-burst", "1"); } catch (e) {}
-    document.open();
-    document.write(html);
-    document.close();
+    stage.classList.remove("show", "out", "done");
+    body.classList.remove("no-scroll");
 }
+
+/* Change this one address when the backend is deployed on Render. */
+const API_BASE = "http://127.0.0.1:5000";
+
+function fileToDataURL(file) {
+    return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            const maxSide = 520;
+            const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.naturalWidth * scale);
+            canvas.height = Math.round(img.naturalHeight * scale);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(objectUrl);
+            resolve(canvas.toDataURL("image/jpeg", 0.68));
+        };
+        img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error("Could not prepare the selected image.")); };
+        img.src = objectUrl;
+    });
+}
+
+function displayPredictions(predictions, imageData) {
+    if (!Array.isArray(predictions) || !predictions.length) {
+        throw new Error("The model did not return any predictions.");
+    }
+    const first = predictions[0];
+    const safeFood = escapeHtml(String(first.food || "Unknown food"));
+    const score = Number(first.similarity || 0);
+    const content = document.getElementById("predictionContent");
+
+    /* These are the original result-card elements/classes from the Flask template. */
+    content.innerHTML = `
+        <div class="main-prediction" id="mainPrediction"
+             data-food="${safeFood}"
+             data-score="${score}"
+             data-image="${imageData}">
+            <div class="crown">👑</div>
+            <div class="info">
+                <h3>${safeFood}</h3>
+                <span class="badge">Main Prediction</span>
+            </div>
+            <div class="main-score">${score.toFixed(2)}%</div>
+        </div>
+        <div class="sub-title">Top 5 Matches</div>
+        ${predictions.slice(0, 5).map((item, index) => {
+            const food = escapeHtml(String(item.food || "Unknown food"));
+            const value = Math.max(0, Math.min(100, Number(item.similarity || 0)));
+            return `<div class="match-item">
+                <div class="rank">${index + 1}</div>
+                <div class="match-name">${food}</div>
+                <div class="bar-bg"><div class="bar-fill" data-width="${value}"></div></div>
+                <div class="match-score">${value.toFixed(2)}%</div>
+            </div>`;
+        }).join("")}
+        <p class="score-note">
+            Scores are relative similarity values among the candidate food
+            categories (zero-shot CLIP). They are not verified accuracy or
+            calibrated confidence.
+        </p>`;
+
+    document.getElementById("newScanBtn").hidden = false;
+    document.getElementById("heroSection").classList.add("compact");
+    document.querySelector(".marquee")?.setAttribute("hidden", "");
+    document.querySelector(".steps")?.setAttribute("hidden", "");
+    renderFoodDetails(String(first.food || "Unknown food"), imageData);
+
+    const entry = {
+        food: String(first.food || "Unknown food"),
+        score: score.toFixed(2),
+        image: imageData,
+        time: new Date().toISOString()
+    };
+    const items = loadHistory();
+    items.unshift(entry);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 12))); } catch (e) {}
+    renderHistory();
+    setTimeout(growBars, 150);
+}
+
+function startNewScan() {
+    resetImage();
+    clearError();
+    document.getElementById("predictionContent").innerHTML = `
+        <div class="empty-state"><div><span>🍜</span>
+        No prediction yet.<br>Upload a food image and click <b>Recognize Food</b>.</div></div>`;
+    document.getElementById("newScanBtn").hidden = true;
+    document.getElementById("heroSection").classList.remove("compact");
+    document.querySelector(".marquee")?.removeAttribute("hidden");
+    document.querySelector(".steps")?.removeAttribute("hidden");
+    document.getElementById("foodDetails").innerHTML =
+        '<div class="history-empty">Details of the predicted food will appear here.</div>';
+    document.getElementById("uploadCard").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+document.getElementById("newScanBtn").addEventListener("click", startNewScan);
 
 async function runRecognition() {
     if (running) return;
     running = true;
     clearError();
     recognizeBtn.disabled = true;
+    const file = input.files[0];
 
-    /* start the music right away (this click allows sound) */
     Sound.start("scan");
 
-    /* send the image to Flask in the background */
-    const responsePromise = fetch(window.location.href, { method: "POST", body: new FormData(form) })
-        .then((r) => r.text());
-    responsePromise.catch(() => {});
-
-    /* start the animation with the uploaded photo */
     let colors = null;
-    try { colors = await prepareStage(preview.src); } catch (err) { colors = null; }
-
+    try { colors = await prepareStage(preview.src); } catch (err) { /* keep recognition usable if image effects fail */ }
     const startedAt = performance.now();
-    let html;
 
     try {
-        html = await responsePromise;
+        const imageDataPromise = fileToDataURL(file);
+        const formData = new FormData();
+        formData.append("food_image", file);
+        const responsePromise = fetch(`${API_BASE}/api/predict`, {
+            method: "POST",
+            body: formData
+        });
+
+        const response = await responsePromise;
+        let payload;
+        try { payload = await response.json(); }
+        catch (e) { throw new Error("The backend returned an invalid response."); }
+        if (!response.ok || !payload.success) {
+            throw new Error(payload.error || `Prediction failed (HTTP ${response.status}).`);
+        }
+        const imageData = await imageDataPromise;
+        const first = payload.predictions && payload.predictions[0];
+        if (!first) throw new Error("No prediction was returned by the model.");
+
+        if (colors && !skipFlag) {
+            await waitOrSkip(Math.max(0, MIN_SPREAD - (performance.now() - startedAt)));
+            if (!skipFlag) {
+                revealResult(String(first.food), Number(first.similarity || 0).toFixed(2), colors);
+                await waitOrSkip(HOLD_MS);
+            }
+        }
+
+        displayPredictions(payload.predictions, imageData);
+        await leaveStage();
+        running = false;
+        recognizeBtn.disabled = false;
+        document.getElementById("resultsCard").scrollIntoView({ behavior: "smooth", block: "center" });
+
     } catch (err) {
         stopCycle();
         Sound.stop(0.3);
-        stage.classList.remove("show");
+        stage.classList.remove("show", "out", "done");
         body.classList.remove("no-scroll");
         running = false;
         recognizeBtn.disabled = false;
-        showError("Could not reach the server. Please check that Flask is running and try again.");
-        return;
+        showError(err.message || "Could not reach the FoodVision AI backend. Make sure Flask is running.");
     }
-
-    const parsed = new DOMParser().parseFromString(html, "text/html");
-    const main   = parsed.getElementById("mainPrediction");
-
-    if (colors && main && !skipFlag) {
-        await waitOrSkip(Math.max(0, MIN_SPREAD - (performance.now() - startedAt)));
-        if (!skipFlag) {
-            revealResult(main.dataset.food, main.dataset.score, colors);
-            await waitOrSkip(HOLD_MS);
-        }
-    }
-
-    await leaveStage(html);
 }
 
 form.addEventListener("submit", (e) => {
+    e.preventDefault();
     if (!input.files.length) {
-        e.preventDefault();
         showError("Please choose a food image first.");
         return;
     }
-
-    /* simple fallback when animations are turned off on the computer */
-    if (reduceMotion || !window.fetch) {
-        recognizeBtn.disabled = true;
-        recognizeBtn.textContent = "⏳ Analyzing...";
-        return;
+    if (!reduceMotion && window.fetch) {
+        runRecognition();
+    } else {
+        runRecognition();
     }
-
-    e.preventDefault();
-    runRecognition();
 });
 
 })();
